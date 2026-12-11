@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EmployeeLearning.Application\EmployeeLearning.Application.csproj" />
+    <ProjectReference Include="..\EmployeeLearning.Infrastructure\EmployeeLearning.Infrastructure.csproj" />
+    <ProjectReference Include="..\EmployeeLearning.Persistence\EmployeeLearning.Persistence.csproj" />
+    <ProjectReference Include="..\EmployeeLearning.Shared.Infrastructure\EmployeeLearning.Shared.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,20 @@
+## Build
+bin/
+obj/
+out/
+
+## IDE
+.vs/
+.idea/
+*.user
+*.suo
+
+## SQLite / local data
+*.db
+*.db-shm
+*.db-wal
+
+## Logs & secrets
+logs/
+*.log
+appsettings.*.local.json
