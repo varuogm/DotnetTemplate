@@ -296,6 +296,138 @@ Walk through `WebApi/Program.cs` top to bottom:
 
 ---
 
+## Q&A (learning cheat sheet)
+
+### One-liner: full app flow
+
+**HTTP → middleware → `MapEndpoints` → `IRequestBus.Send` → pipelines → handler → manager → outbound ports → adapters (SQLite/cache) → DTO response → JSON.**
+
+---
+
+### Why CQRS?
+
+**CQRS** splits **commands** (writes that change state) from **queries** (reads that do not). You get clearer intent per endpoint, smaller change surfaces, and room to tune read vs write paths later (different models, caches, or stores) without entangling everything in one “god service.” In this template, each HTTP operation is its own **slice** with a `Command` or `Query`, a **handler**, and often a **validator**—that is CQRS at the application boundary, without event sourcing.
+
+---
+
+### Why ports and adapters?
+
+**Ports** are interfaces the **application** depends on; **adapters** are concrete implementations in **Persistence**, **Infrastructure**, or **Shared.Infrastructure**. The application never references Dapper, SQLite, or FusionCache types—only `IEmployeeReader`, `IEmployeeCache`, etc. You can swap SQLite for Postgres, or fake ports in unit tests, without rewriting handlers or managers.
+
+---
+
+### Inbound vs outbound — what’s the difference?
+
+| Direction | Meaning | Lives in | Implemented by | Called from |
+|-----------|---------|----------|----------------|-------------|
+| **Inbound** | Something **calls into** the use-case layer | `IEmployeeManager`, `IRequestHandler`, `IRequestBus` | **Handlers** / **managers** in Application | Minimal API → bus → **handler** → **manager** |
+| **Outbound** | The use-case **calls out** to the world | `Ports/IEmployeeReader`, `IEmployeeWriter`, `IEmployeeCache`; shared `ICache`, `IAuthenticationService` | **Persistence** / **Infrastructure** / **Shared.Infrastructure** adapters | **Manager** (and sometimes pipeline services) |
+
+**Rule of thumb:** if the interface describes “what this API needs from the outside world,” it is usually **outbound** and sits under `Ports/` (module-specific) or `shared/.../Ports/` (cross-cutting). If it orchestrates a use case for handlers, it is **inbound** (managers).
+
+---
+
+### What goes in **ports** vs **adapters**?
+
+| Place | Put here |
+|-------|----------|
+| **`Application/Endpoints/{Resource}/Ports/`** | `IEmployeeReader`, `IEmployeeWriter`, `IEmployeeCache` — contracts owned by the feature |
+| **`shared/.../Ports/Outbound/`** | Cross-cutting outbound contracts: `ICache`, `IAuthenticationService`, `IAuthorizationService` |
+| **`Persistence/Adapters/Outbound/{Entity}/`** | Dapper/SQL: `EmployeeReader`, `EmployeeWriter`, `EmployeeQueries` |
+| **`Infrastructure/Adapters/Outbound/Cache/`** | Module cache wrapping shared `ICache`: `EmployeeCache` |
+| **`shared/.../Adapters/Outbound/`** | Shared tech adapters: `FusionCacheAdapter`, `AuthTokenAuthenticationService`, `AllowAllAuthorizationService` |
+
+**Do not** put SQL, Redis keys, or FusionCache options inside Application—only interfaces and orchestration.
+
+---
+
+### How should vertical **slices** be created?
+
+1. Pick **resource** folder: `Application/Endpoints/Employees/` (plural when established).
+2. Add operation folder: `{Operation}/` e.g. `CreateEmployee/`.
+3. Add files (minimum):
+   - **Write:** `{Verb}{Entity}Command.cs` + `Handler` + `Validator` + `Response`
+   - **Read:** `{Verb}{Entity}Query.cs` + `Handler` + `Validator` + `Response`
+4. Put **route** on the command/query: `Route`, `ParameterSource`, HTTP marker (`IPostRequest`, etc.).
+5. Handler stays **thin**: validate (via pipeline) → call **manager** → map entity to **DTO**.
+6. New outbound need? Add method to existing port or new interface in `Ports/`, implement in Persistence/Infrastructure.
+
+---
+
+### What belongs in which **subfolder**?
+
+| Subfolder | Contents |
+|-----------|----------|
+| `Domain/Entities/` | Domain entities (`Employee`) |
+| `Domain/Entities/Dto/` | API response shapes (`EmployeeDto`) |
+| `Application/Endpoints/{Resource}/Ports/` | Outbound port **interfaces** for that resource |
+| `Application/Endpoints/{Resource}/{Operation}/` | Command/Query, Handler, Validator, Response |
+| `Application/Endpoints/{Resource}/` | `IEmployeeManager`, `EmployeeManager`, shared records like `CreateEmployeeDetails` |
+| `Application/DependencyInjection/` | Register managers, handlers (scan), FluentValidation |
+| `Persistence/Adapters/Outbound/{Entity}/` | Reader/Writer + SQL query constants |
+| `Persistence/Configuration/` | DB factory, `DatabaseInitializer`, options |
+| `Infrastructure/Adapters/Outbound/` | Non-DB adapters (cache) |
+| `shared/.../Pipelines/` | `Entry`, `Authentication`, `Authorization`, `Validation`, `NoContent` |
+| `shared/.../Bus/` | `RequestBus` |
+| `WebApi/` | `Program.cs`, Swagger, **no business logic** |
+
+---
+
+### What runs in each **pipeline**?
+
+Pipelines run **inside** `IRequestBus.Send`, **after** HTTP middleware. Registration order in DI is reversed at runtime:
+
+**Runs in order:** **Entry** → **Authentication** → **Authorization** → **Validation** → **NoContent** → **Handler**.
+
+| Pipeline | Add behavior here when… |
+|----------|-------------------------|
+| **Entry** | Logging, tracing, correlation ids, ambient context |
+| **Authentication** | Proving *who* the caller is (`IAuthenticationService`); skip with `IAllowAnonymousRequest` |
+| **Authorization** | Proving *what* they may do (`IAuthorizationService`); template uses allow-all—replace with roles/policies |
+| **Validation** | FluentValidation for the command/query (`IValidator<TRequest>`) |
+| **NoContent** | HTTP semantics after handler (e.g. `EmptyResponse` → 204) |
+
+**Do not** put business rules (duplicate email, etc.) in pipelines—those belong in **managers**.
+
+---
+
+### Where to register **dependency injection**?
+
+| Extension method | Project | Register |
+|------------------|---------|----------|
+| `AddRequestBusAndPipelines()` | `shared/.../DependencyInjection/` | `IRequestBus`, all `IRequestPipeline<,>`, `IAuthenticationService`, `IAuthorizationService` |
+| `AddApplicationDependencies()` | `Application/DependencyInjection/` | `IEmployeeManager`, all `IRequestHandler<,>` (assembly scan), FluentValidation |
+| `AddPersistence()` | `Persistence/DependencyInjection/` | `ISqliteConnectionFactory`, `DatabaseInitializer`, `IEmployeeReader`/`IEmployeeWriter` → adapters |
+| `AddInfrastructure()` | `Infrastructure/DependencyInjection/` | `IEmployeeCache` → `EmployeeCache` |
+| `AddHybridFusionCache()` | `shared/.../Configuration/Cache/` | `ICache` → `FusionCacheAdapter`, FusionCache setup |
+| `Configure<AuthOptions>` | `Program.cs` | Options from `appsettings` |
+| `AddEmployeeLearningSwagger()` | `WebApi/Configuration/` | OpenAPI only |
+
+**Host** (`Program.cs`) calls these in composition order; it should not register individual adapters except through the extension methods above.
+
+---
+
+### Why both **middleware** and **auth pipelines**?
+
+| Layer | When it runs | Why keep it |
+|-------|----------------|-------------|
+| **`AuthTokenMiddleware`** | Before routing to endpoints | Fail fast on HTTP; anonymous `/health` and `/swagger` without touching the bus |
+| **`AuthenticationPipeline` / `AuthorizationPipeline`** | On every `IRequestBus.Send` | Same rules when handlers are invoked from integration tests, gRPC, or background jobs later |
+
+---
+
+### Quick reference: who calls whom?
+
+```
+MapPost → IRequestBus → pipelines → CreateEmployeeHandler
+    → IEmployeeManager (inbound)
+        → IEmployeeReader / IEmployeeWriter / IEmployeeCache (outbound ports)
+            → EmployeeReader / EmployeeWriter / EmployeeCache (adapters)
+                → SQLite / ICache → FusionCacheAdapter
+```
+
+---
+
 ## DTOs
 
 API shapes live in **`EmployeeLearning.Domain/Entities/Dto/`** (e.g. `EmployeeDto.FromEmployee`). Domain entity **`Employee`** stays persistence-friendly; handlers return response types that expose DTOs, not EF/Dapper types.
