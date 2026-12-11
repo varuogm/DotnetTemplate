@@ -1,7 +1,9 @@
 <Solution>
+  <Folder Name="/shared/">
+    <Project Path="shared/EmployeeLearning.Shared.Contracts/EmployeeLearning.Shared.Contracts.csproj" />
+    <Project Path="shared/EmployeeLearning.Shared.Infrastructure/EmployeeLearning.Shared.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/">
-    <Project Path="src/EmployeeLearning.Shared.Contracts/EmployeeLearning.Shared.Contracts.csproj" />
-    <Project Path="src/EmployeeLearning.Shared.Infrastructure/EmployeeLearning.Shared.Infrastructure.csproj" />
     <Project Path="src/EmployeeLearning.Domain/EmployeeLearning.Domain.csproj" />
     <Project Path="src/EmployeeLearning.Application/EmployeeLearning.Application.csproj" />
     <Project Path="src/EmployeeLearning.Persistence/EmployeeLearning.Persistence.csproj" />

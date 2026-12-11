@@ -4,8 +4,8 @@ EXPOSE 8080
 RUN groupadd -r nonroot && useradd -r -g nonroot nonroot
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-WORKDIR /src/samples/employee-learning-api
-COPY samples/employee-learning-api/ ./
+WORKDIR /src
+COPY . ./
 RUN dotnet restore EmployeeLearning.slnx
 RUN dotnet publish src/EmployeeLearning.WebApi/EmployeeLearning.WebApi.csproj \
     -c Release -o /app

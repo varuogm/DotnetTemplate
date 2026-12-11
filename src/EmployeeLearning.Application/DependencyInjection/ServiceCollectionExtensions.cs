@@ -9,8 +9,10 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddApplicationDependencies(this IServiceCollection services)
     {
+        // Inbound managers (orchestration)
         services.AddScoped<IEmployeeManager, EmployeeManager>();
 
+        // CQRS handlers — register every IRequestHandler<,> in this assembly
         var assembly = typeof(AssemblyMarker).Assembly;
 
         foreach (var handlerType in assembly.GetTypes()
@@ -27,6 +29,7 @@ public static class ServiceCollectionExtensions
             }
         }
 
+        // FluentValidation — consumed by ValidationPipeline on IRequestBus
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         return services;
     }

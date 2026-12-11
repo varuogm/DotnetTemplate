@@ -3,6 +3,6 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <ProjectReference Include="..\EmployeeLearning.Application\EmployeeLearning.Application.csproj" />
-    <ProjectReference Include="..\EmployeeLearning.Shared.Contracts\EmployeeLearning.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\shared\EmployeeLearning.Shared.Contracts\EmployeeLearning.Shared.Contracts.csproj" />
   </ItemGroup>
 </Project>

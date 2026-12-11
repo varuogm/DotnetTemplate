@@ -6,6 +6,8 @@ namespace EmployeeLearning.WebApi.Configuration;
 
 public static class OpenApiExtensions
 {
+    public const string ApiTitle = "Dotnet Template — Employee API";
+
     public const string AuthTokenSchemeName = "AuthToken";
 
     public static IServiceCollection AddEmployeeLearningSwagger(
@@ -18,8 +20,9 @@ public static class OpenApiExtensions
             options.SwaggerDoc("v1", new OpenApiInfo
             {
                 Version = "v1",
-                Title = "Employee Learning API",
-                Description = "CQRS sample: IRequestBus, validation pipeline, authtoken header.",
+                Title = ApiTitle,
+                Description =
+                    "DotnetTemplate repo sample: vertical slices, IRequestBus, validation pipeline, authtoken header.",
             });
 
             options.AddSecurityDefinition(AuthTokenSchemeName, new OpenApiSecurityScheme

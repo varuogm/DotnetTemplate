@@ -5,6 +5,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\EmployeeLearning.Domain\EmployeeLearning.Domain.csproj" />
-    <ProjectReference Include="..\EmployeeLearning.Shared.Contracts\EmployeeLearning.Shared.Contracts.csproj" />
+    <ProjectReference Include="..\..\shared\EmployeeLearning.Shared.Contracts\EmployeeLearning.Shared.Contracts.csproj" />
   </ItemGroup>
 </Project>
