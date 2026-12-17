@@ -6,6 +6,9 @@ namespace EmployeeLearning.Application.Endpoints.Employees.CreateEmployee;
 
 public sealed class CreateEmployeeCommand : IHttpRequest<CreateEmployeeResponse>, IPostRequest
 {
+
+
+    //no change
     public string Name { get; init; } = string.Empty;
 
     public string Email { get; init; } = string.Empty;
